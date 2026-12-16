@@ -30,8 +30,11 @@ function durationLabel(seconds) {
 }
 
 function isWatchable(lesson) {
-  return lesson.validationStatus === "validado" &&
-    /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}(?:&t=\d+s?)?$/.test(lesson.videoUrl);
+  return /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}(?:&t=\d+s?)?$/.test(lesson.videoUrl);
+}
+
+function isValidated(lesson) {
+  return lesson.validationStatus === "validado";
 }
 
 function readProgress() {
@@ -45,6 +48,7 @@ function readProgress() {
 
 function startCourse({ lessons }) {
   const available = lessons.filter(isWatchable);
+  const validatedCount = available.filter(isValidated).length;
   const watched = readProgress();
   const quickLinks = lessonSection.querySelector(".axis-links");
   const rendered = new Map();
@@ -61,6 +65,13 @@ function startCourse({ lessons }) {
     const label = "Aula " + String(lesson.number).padStart(3, "0");
     const heading = element("h4", label + " · " + lesson.title);
     item.append(element("p", lesson.id, "course-help"), heading);
+    const pending = !isValidated(lesson);
+    const statusId = item.id + "-curadoria";
+    if (pending) {
+      const status = element("p", "Em curadoria", "course-pending");
+      status.id = statusId;
+      item.append(status);
+    }
     if (isWatchable(lesson)) {
       const meta = [...new Set([lesson.speaker, lesson.channel].filter(Boolean))];
       if (lesson.durationSeconds) meta.push(durationLabel(lesson.durationSeconds));
@@ -72,6 +83,7 @@ function startCourse({ lessons }) {
       watch.target = "_blank";
       watch.rel = "noopener noreferrer";
       watch.setAttribute("aria-label", "Assistir à aula " + lesson.number + " — " + lesson.title + " (nova aba)");
+      if (pending) watch.setAttribute("aria-describedby", statusId);
       const marked = element("label", "", "course-watched");
       const checkbox = element("input");
       checkbox.type = "checkbox";
@@ -94,8 +106,6 @@ function startCourse({ lessons }) {
       marked.append(checkbox, document.createTextNode("Assisti à aula"));
       actions.append(watch, marked);
       item.append(actions);
-    } else {
-      item.append(element("p", "Em curadoria", "course-pending"));
     }
 
     const searchable = normalize([
@@ -126,8 +136,8 @@ function startCourse({ lessons }) {
       groups.get(lesson.component).items.append(makeLesson(lesson));
     }
     const name = panel.querySelector("summary strong").textContent;
-    const availableCount = axisLessons.filter(isWatchable).length;
-    const countLabel = availableCount + " de " + axisLessons.length + " disponíveis";
+    const axisValidatedCount = axisLessons.filter(isValidated).length;
+    const countLabel = axisValidatedCount + " de " + axisLessons.length + " validadas";
     panel.querySelector(".count").textContent = countLabel;
     const shortcut = element("a", name);
     shortcut.href = "#" + panel.id;
@@ -218,13 +228,14 @@ function startCourse({ lessons }) {
   });
 
   lessonSection.querySelector("#csv").addEventListener("click", () => {
-    const rows = [["Eixo", "Componente", "Aula", "Código", "Título", "Certificação", "Vídeo"]];
+    const rows = [["Eixo", "Componente", "Aula", "Código", "Título", "Certificação", "Vídeo", "Curadoria"]];
     for (const { item, lesson } of rendered.values()) {
       if (item.hidden) continue;
       const axis = axisPanels[lesson.axis].querySelector("summary strong").textContent;
       rows.push([axis, lesson.component, lesson.number, lesson.id, lesson.title,
         lesson.certified === null ? "—" : lesson.certified ? "Certificada" : "Sem certificação",
-        isWatchable(lesson) ? lesson.videoUrl : "Em curadoria"]);
+        isWatchable(lesson) ? lesson.videoUrl : "",
+        isValidated(lesson) ? "Validado" : "Em curadoria"]);
     }
     const csv = "\ufeff" + rows.map(row => row.map(cell => '"' + String(cell).replaceAll('"', '""') + '"').join(";")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -256,6 +267,8 @@ function startCourse({ lessons }) {
   const axis = new URLSearchParams(location.search).get("eixo");
   if (axisPanels.some(panel => panel.dataset.axis === axis)) axisFilter.value = axis;
   lessonSection.querySelector("#aulas-disponiveis").textContent = available.length;
+  lessonSection.querySelector("#aulas-validadas").textContent = validatedCount;
+  lessonSection.querySelector("#aulas-em-curadoria").textContent = lessons.length - validatedCount;
   lessonSection.querySelector("#controles-aulas").hidden = false;
   lessonSection.querySelector("#acoes-aulas").hidden = false;
   progressBar.max = lessons.length;

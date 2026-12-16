@@ -4,7 +4,6 @@ const lessonSection = document.querySelector("#matriz");
 const results = lessonSection.querySelector("#results");
 const search = lessonSection.querySelector("#search");
 const axisFilter = lessonSection.querySelector("#axis-filter");
-const certificationFilter = lessonSection.querySelector("#cert-filter");
 const progressBar = lessonSection.querySelector("#progresso-aulas");
 const progressText = lessonSection.querySelector("#progresso-texto");
 const progressNote = lessonSection.querySelector("#progresso-nota");
@@ -153,8 +152,7 @@ function startCourse({ lessons }) {
   function filter({ autoOpen = true } = {}) {
     const terms = normalize(search.value).trim().split(/\s+/).filter(Boolean);
     const axis = axisFilter.value;
-    const certification = certificationFilter.value;
-    const active = Boolean(terms.length || axis || certification);
+    const active = Boolean(terms.length || axis);
     let visible = 0;
     let visibleAxes = 0;
     for (const entry of axes) {
@@ -163,7 +161,6 @@ function startCourse({ lessons }) {
       for (const lesson of axisLessons) {
         const record = rendered.get(lesson.id);
         const show = (!axis || panel.dataset.axis === axis) &&
-          (!certification || String(lesson.certified) === certification) &&
           terms.every(term => record.searchable.includes(term));
         record.item.hidden = !show;
         if (show) matches.set(lesson.component, (matches.get(lesson.component) || 0) + 1);
@@ -194,7 +191,6 @@ function startCourse({ lessons }) {
   function resetFilters() {
     search.value = "";
     axisFilter.value = "";
-    certificationFilter.value = "";
     for (const { panel, groups } of axes) {
       panel.open = false;
       for (const { group } of groups.values()) group.open = false;
@@ -215,7 +211,6 @@ function startCourse({ lessons }) {
 
   search.addEventListener("input", () => filter());
   axisFilter.addEventListener("change", () => filter());
-  certificationFilter.addEventListener("change", () => filter());
   lessonSection.querySelector("#reset").addEventListener("click", resetFilters);
   lessonSection.querySelector("#expand").addEventListener("click", () => {
     for (const { panel } of axes) if (!panel.hidden) panel.open = true;
@@ -228,12 +223,11 @@ function startCourse({ lessons }) {
   });
 
   lessonSection.querySelector("#csv").addEventListener("click", () => {
-    const rows = [["Eixo", "Componente", "Aula", "Código", "Título", "Certificação", "Vídeo", "Curadoria"]];
+    const rows = [["Eixo", "Componente", "Aula", "Código", "Título", "Vídeo", "Curadoria"]];
     for (const { item, lesson } of rendered.values()) {
       if (item.hidden) continue;
       const axis = axisPanels[lesson.axis].querySelector("summary strong").textContent;
       rows.push([axis, lesson.component, lesson.number, lesson.id, lesson.title,
-        lesson.certified === null ? "—" : lesson.certified ? "Certificada" : "Sem certificação",
         isWatchable(lesson) ? lesson.videoUrl : "",
         isValidated(lesson) ? "Validado" : "Em curadoria"]);
     }
@@ -264,7 +258,16 @@ function startCourse({ lessons }) {
     }
     updateProgress();
   });
-  const axis = new URLSearchParams(location.search).get("eixo");
+  const params = new URLSearchParams(location.search);
+  const axis = params.get("eixo");
+  const mode = params.get("via");
+  const modeLabel = mode === "livre" ? "Capacitação e aprimoramento pessoal · Livre" :
+    mode === "acompanhada" ? "Capacitação Pastoral Completa · Acompanhada pela igreja local" : "";
+  if (modeLabel) {
+    const currentMode = document.querySelector("#via-atual");
+    currentMode.textContent = modeLabel;
+    currentMode.hidden = false;
+  }
   if (axisPanels.some(panel => panel.dataset.axis === axis)) axisFilter.value = axis;
   lessonSection.querySelector("#aulas-disponiveis").textContent = available.length;
   lessonSection.querySelector("#aulas-validadas").textContent = validatedCount;
@@ -285,8 +288,8 @@ fetch("aulas.json")
   })
   .then(startCourse)
   .catch(() => {
-    results.textContent = "O catálogo não pôde ser carregado. Recarregue a página ou consulte a matriz no documento integral.";
-    const fallback = element("a", " Abrir o documento integral");
-    fallback.href = "documento-integral.html#matriz";
+    results.textContent = "O catálogo não pôde ser carregado. Recarregue a página ou consulte o arquivo com a lista de aulas.";
+    const fallback = element("a", " Abrir o catálogo de aulas");
+    fallback.href = "aulas.json";
     results.append(fallback);
   });

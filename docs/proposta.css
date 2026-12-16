@@ -238,3 +238,24 @@ footer{background:white;color:#172c36}
 }
 
 #matriz .axis-detail > summary small { color: #75501e; }
+
+.formation-hero { padding: clamp(2.75rem, 7vw, 5.5rem) 0; }
+.formation-hero h1 { max-width: 22ch; text-wrap: balance; }
+.formation-paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+.formation-path {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(1.3rem, 4vw, 2.25rem);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--white);
+}
+.formation-path .eyebrow { margin: 0 0 .6rem; color: #75501e; }
+.formation-path h2 { margin: 0; }
+.formation-path > p:not(.eyebrow) { margin: .85rem 0 1.35rem; }
+.formation-path .cta { margin: auto 0 0; background: var(--navy); color: var(--white); }
+.formation-path .cta:hover { background: var(--ink); }
+@media (max-width: 46rem) {
+  .formation-paths { grid-template-columns: 1fr; }
+}
